@@ -30,7 +30,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(6, 9, 14, 0.72);
+  background: rgba(6, 9, 14, 0.78);
   backdrop-filter: blur(8px);
 }
 
@@ -40,8 +40,8 @@ body {
   background: rgba(15, 21, 30, 0.96);
   border: 2px solid #dc2626;
   border-radius: 10px;
-  width: 94%;
-  max-width: 590px;
+  width: 92%;
+  max-width: 560px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
   overflow: hidden;
   animation: windowBoot 0.22s cubic-bezier(0.16, 1, 0.3, 1);
@@ -75,7 +75,7 @@ body {
   background: rgba(255,255,255,0.25);
 }
 
-.os-body { padding: 20px; position: relative; z-index: 2; }
+.os-body { padding: 20px 22px; position: relative; z-index: 2; }
 
 .os-crt { border-color: #22c55e; background: #07130c; }
 .crt-bar { background: linear-gradient(90deg, #15803d, #166534); }
@@ -106,15 +106,16 @@ h1 {
 }
 
 .title-success { color: #4ade80; }
-h2 { color: #facc15; font-size: 1.18rem; margin-bottom: 8px; }
+h2 { color: #facc15; font-size: 1.2rem; margin-bottom: 8px; }
 p { color: #cbd5e1; line-height: 1.45; margin-bottom: 12px; font-size: 0.88rem; }
 
 /* Form & Multiplayer Lobby */
 .form-group { margin-bottom: 10px; }
+.mt-8 { margin-top: 8px; }
 
 label {
   display: block;
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   color: #94a3b8;
   margin-bottom: 4px;
   text-transform: uppercase;
@@ -124,12 +125,12 @@ label {
 
 input[type="text"], select {
   width: 100%;
-  padding: 8px 11px;
+  padding: 9px 12px;
   border-radius: 6px;
   border: 1px solid #334155;
   background: #090d14;
   color: #f8fafc;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
 }
 
 .color-row { display: flex; gap: 10px; }
@@ -137,7 +138,7 @@ input[type="text"], select {
 
 input[type="color"] {
   width: 100%;
-  height: 34px;
+  height: 36px;
   border: 1px solid #334155;
   border-radius: 6px;
   background: #090d14;
@@ -152,13 +153,27 @@ input[type="color"] {
   margin-bottom: 12px;
 }
 
-.mp-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
-.peer-connecting { font-size: 0.72rem; color: #facc15; font-family: 'Consolas', monospace; }
-.peer-ready { font-size: 0.72rem; color: #4ade80; font-family: 'Consolas', monospace; }
+.mp-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.net-status {
+  font-size: 0.74rem;
+  font-family: 'Consolas', monospace;
+  color: #facc15;
+}
 
 .mp-row { display: flex; gap: 8px; }
-.btn-inline { width: auto !important; margin-top: 0 !important; padding: 7px 14px !important; font-size: 0.8rem !important; }
+.btn-inline { width: auto !important; margin-top: 0 !important; padding: 8px 16px !important; }
 .mp-status { font-size: 0.78rem; color: #38bdf8; margin-top: 6px; font-family: 'Consolas', monospace; }
+
+.start-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 
 /* Tactile Animated Buttons */
 button {
@@ -215,11 +230,11 @@ button:disabled {
   background: #334155;
   border-color: #64748b;
   border-bottom-color: #0f172a;
-  margin-top: 10px;
+  margin-top: 6px;
 }
 .btn-secondary:hover:not(:disabled) { background: #475569; box-shadow: none; }
 
-/* HUD */
+/* Sleek HUD */
 #hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
 
 #top-bar {
@@ -283,7 +298,7 @@ button:disabled {
   top: 55%;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(9, 13, 20, 0.92);
+  background: rgba(9, 13, 20, 0.9);
   border: 1px solid #facc15;
   padding: 6px 14px;
   border-radius: 6px;
@@ -316,18 +331,16 @@ button:disabled {
 .slot-key { font-size: 0.68rem; color: #94a3b8; display: block; font-weight: 700; }
 .slot-name { font-size: 0.85rem; font-weight: 700; color: #f8fafc; }
 
-/* Dispatch List & Interactive Wire Canvas */
-.scroll-list { max-height: 270px; overflow-y: auto; padding-right: 4px; margin-bottom: 8px; }
-
+/* Dispatch & Wiring */
 .job-card {
   display: flex;
   justify-content: space-between;
   align-items: center;
   background: #0d2115;
   border: 1px solid #166534;
-  padding: 10px 12px;
+  padding: 12px;
   border-radius: 6px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .job-card button {
@@ -335,29 +348,43 @@ button:disabled {
   background: #16a34a;
   border-color: #4ade80;
   border-bottom-color: #14532d;
-  font-size: 0.78rem;
-  padding: 7px 14px;
+  font-size: 0.8rem;
+  padding: 8px 14px;
 }
 
-.wiring-panel { max-width: 600px; border-color: #38bdf8; }
+.wiring-panel { max-width: 620px; border-color: #38bdf8; }
 .wiring-panel .os-titlebar { background: linear-gradient(90deg, #0369a1, #075985); }
-
-#wire-canvas {
-  width: 100%;
-  height: auto;
-  background: #0b0f17;
-  border: 2px solid #334155;
-  border-radius: 8px;
-  cursor: grab;
-  display: block;
-  margin-bottom: 10px;
-}
-
-#wire-canvas:active { cursor: grabbing; }
 
 .power-live, .power-off { font-size: 0.72rem; font-weight: 800; padding: 3px 8px; border-radius: 4px; }
 .power-live { background: #7f1d1d; color: #fca5a5; border: 1px solid #ef4444; }
 .power-off { background: #14532d; color: #86efac; border: 1px solid #22c55e; }
+
+.wiring-board {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  background: #080b10;
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  margin-bottom: 12px;
+}
+
+.wire-column, .terminal-row { display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.device-body { flex: 1.3; background: #1e293b; padding: 12px; border-radius: 8px; border: 2px solid #475569; }
+.device-face { text-align: center; font-weight: 800; font-size: 0.82rem; color: #94a3b8; margin-bottom: 10px; }
+
+.wire-btn, .screw-btn { font-size: 0.78rem; padding: 10px; text-transform: none; letter-spacing: 0; }
+.wire-black { background: #18181b; border-color: #71717a; border-bottom-color: #000; }
+.wire-white { background: #e2e8f0; color: #0f172a; border-color: #fff; border-bottom-color: #94a3b8; }
+.wire-copper { background: #b45309; color: #fef3c7; border-color: #f59e0b; border-bottom-color: #78350f; }
+.wire-btn.active-wire { outline: 3px solid #38bdf8; transform: scale(1.03); }
+
+.screw-brass { background: #ca8a04; border-color: #facc15; border-bottom-color: #713f12; }
+.screw-silver { background: #64748b; border-color: #cbd5e1; border-bottom-color: #334155; }
+.screw-green { background: #15803d; border-color: #4ade80; border-bottom-color: #052e16; }
+.screw-btn.wired { background: #064e3b; border-color: #10b981; color: #a7f3d0; }
 
 .wiring-status { text-align: center; font-weight: 700; color: #38bdf8; font-size: 0.88rem; }
 
