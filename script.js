@@ -1,136 +1,3 @@
-#hotbar {
-  position: fixed;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 10px;
-}
-
-.slot {
-  background: rgba(15, 20, 28, 0.92);
-  border: 2px solid #334155;
-  padding: 9px 16px;
-  border-radius: 10px;
-  text-align: center;
-  min-width: 155px;
-}
-
-.slot.selected { border-color: #ef4444; background: rgba(55, 18, 22, 0.92); }
-.slot-key { font-size: 0.7rem; color: #94a3b8; display: block; font-weight: 700; }
-.slot-name { font-size: 0.88rem; font-weight: 700; }
-
-/* CRT Computer Dispatch */
-.pc-crt {
-  background: #09150e;
-  border-color: #22c55e;
-  font-family: 'Courier New', monospace;
-}
-
-.crt-header {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.78rem;
-  color: #4ade80;
-  border-bottom: 1px solid #166534;
-  padding-bottom: 8px;
-  margin-bottom: 12px;
-}
-
-.job-card {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: #0f2418;
-  border: 1px solid #166534;
-  padding: 12px;
-  border-radius: 6px;
-  margin-bottom: 10px;
-}
-
-.job-card button { width: auto; background: #16a34a; font-size: 0.82rem; padding: 8px 14px; }
-.job-card button:hover { background: #22c55e; }
-
-/* Manual Wiring Mini-Game */
-.wiring-panel { max-width: 600px; border-color: #38bdf8; }
-.wiring-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.wiring-header h2 { margin: 0; }
-
-.power-live, .power-off {
-  font-size: 0.75rem;
-  font-weight: 800;
-  padding: 4px 10px;
-  border-radius: 6px;
-}
-.power-live { background: #7f1d1d; color: #fca5a5; border: 1px solid #ef4444; }
-.power-off { background: #14532d; color: #86efac; border: 1px solid #22c55e; }
-
-.wiring-board {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  background: #0f131a;
-  padding: 16px;
-  border-radius: 10px;
-  border: 1px solid #334155;
-  margin-bottom: 12px;
-}
-
-.wire-column, .terminal-row { display: flex; flex-direction: column; gap: 10px; flex: 1; }
-.device-body { flex: 1.3; background: #1e293b; padding: 12px; border-radius: 8px; border: 2px solid #475569; }
-.device-face { text-align: center; font-weight: 800; font-size: 0.85rem; color: #94a3b8; margin-bottom: 10px; }
-
-.wire-btn, .screw-btn { font-size: 0.8rem; padding: 10px; text-transform: none; letter-spacing: 0; }
-.wire-black { background: #18181b; border: 2px solid #52525b; }
-.wire-white { background: #e2e8f0; color: #0f172a; }
-.wire-copper { background: #b45309; color: #fef3c7; }
-.wire-btn.active-wire { outline: 3px solid #38bdf8; transform: scale(1.03); }
-
-.screw-brass { background: #ca8a04; color: #fff; }
-.screw-silver { background: #64748b; color: #fff; }
-.screw-green { background: #15803d; color: #fff; }
-.screw-btn.wired { background: #064e3b; border: 2px solid #10b981; color: #a7f3d0; }
-
-.wiring-status { text-align: center; font-weight: 700; color: #38bdf8; font-size: 0.9rem; }
-
-/* Shop & Dialogue */
-.dialog-option {
-  background: #1e293b;
-  border: 1px solid #475569;
-  text-align: left;
-  margin-bottom: 10px;
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 500;
-}
-.dialog-option:hover { background: #334155; border-color: #ffca28; }
-
-.shop-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: #0f131a;
-  padding: 12px;
-  border-radius: 8px;
-  margin-bottom: 10px;
-  border: 1px solid #1e293b;
-}
-.item-desc { color: #94a3b8; }
-.shop-item button { width: auto; padding: 8px 14px; font-size: 0.82rem; }
-
-
-const threeModuleUrl = [
-  'https://',
-  'cdn.jsdelivr.net/',
-  'npm/',
-  'three@0.170.0/',
-  'build/',
-  'three.module.js'
-].join('');
-
-const THREE = await import(threeModuleUrl);
-
 // --- GAME STATE ---
 const state = {
   started: false,
@@ -147,6 +14,10 @@ const state = {
   currentWiringBox: null,
   selectedWire: null
 };
+
+let THREE = null;
+let scene, camera, renderer, previewAvatar, viewModel, van, pcScreen, pcTower, screenMat, clientNPC;
+let houses = [];
 
 // --- 16 UNIQUE RAGEBAIT HOMEOWNER QUESTIONS (1-IN-15 CHANCE) ---
 const ragebaitQuestions = [
@@ -168,8 +39,53 @@ const ragebaitQuestions = [
   { q: "I bought a 'voltage optimizer' plug off an ad that cuts my power bill by 90%. Where should I plug it in?", a: ["Directly into the trash can.", "Those boxes are just a capacitor and an LED.", "Let's keep our eyes on the actual wiring."] }
 ];
 
+// --- BIND START & CREATOR UI IMMEDIATELY ---
+['hat-color', 'shirt-color', 'skin-color', 'char-stache'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) {
+    el.addEventListener('input', () => {
+      state.playerConfig.hat = document.getElementById('hat-color').value;
+      state.playerConfig.shirt = document.getElementById('shirt-color').value;
+      state.playerConfig.skin = document.getElementById('skin-color').value;
+      state.playerConfig.stache = document.getElementById('char-stache').value;
+      if (THREE && previewAvatar) buildCharacterWithFace(previewAvatar, state.playerConfig, false);
+    });
+  }
+});
 
-// --- PROCEDURAL TEXTURE GENERATOR ---
+document.getElementById('start-btn').addEventListener('click', () => {
+  state.playerConfig.name = document.getElementById('char-name').value.trim() || 'Sparky McGee';
+  document.getElementById('hud-player-name').textContent = state.playerConfig.name;
+  document.getElementById('creator-screen').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  state.started = true;
+
+  if (THREE && scene && previewAvatar) {
+    scene.remove(previewAvatar);
+    updateViewModel();
+  }
+  if (renderer && renderer.domElement && renderer.domElement.requestPointerLock) {
+    try { renderer.domElement.requestPointerLock(); } catch (e) {}
+  }
+});
+// --- SAFE THREE.JS LOADER WITH FALLBACK ---
+async function initEngine() {
+  const urls = [
+    ['https://', 'cdn.jsdelivr.net/', 'npm/', 'three@0.170.0/', 'build/', 'three.module.js'].join(''),
+    ['https://', 'https://unpkg.com', 'three@0.170.0/', 'build/', 'three.module.js'].join('')
+  ];
+  for (const url of urls) {
+    try {
+      THREE = await import(url);
+      break;
+    } catch (err) {
+      console.warn('Retrying Three.js CDN...', err);
+    }
+  }
+  if (!THREE) return;
+  setupWorld();
+}
+
 function createTex(type) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 512;
@@ -221,53 +137,12 @@ function createTex(type) {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   return tex;
 }
-
-// --- SCENE, CAMERA & RENDERER ---
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x87b5d6);
-scene.fog = new THREE.Fog(0x87b5d6, 35, 130);
-
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 160);
-camera.position.set(0, 1.7, 2);
-
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
-document.getElementById('canvas-container').appendChild(renderer.domElement);
-
-scene.add(new THREE.AmbientLight(0xffffff, 0.65));
-const sun = new THREE.DirectionalLight(0xfffbeb, 1.4);
-sun.position.set(25, 45, 20);
-sun.castShadow = true;
-scene.add(sun);
-
-const grassTex = createTex('grass'); grassTex.repeat.set(24, 24);
-const roadTex = createTex('asphalt'); roadTex.repeat.set(1, 22);
-const wallMat = new THREE.MeshStandardMaterial({ map: createTex('wall'), roughness: 0.85 });
-const woodMat = new THREE.MeshStandardMaterial({ map: createTex('wood'), roughness: 0.7 });
-const brickMat = new THREE.MeshStandardMaterial({ map: createTex('brick'), roughness: 0.8 });
-
-// Ground & Street
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshStandardMaterial({ map: grassTex }));
-ground.rotation.x = -Math.PI / 2;
-ground.receiveShadow = true;
-scene.add(ground);
-
-const road = new THREE.Mesh(new THREE.PlaneGeometry(10, 150), new THREE.MeshStandardMaterial({ map: roadTex }));
-road.rotation.x = -Math.PI / 2;
-road.position.set(14, 0.02, -30);
-road.receiveShadow = true;
-scene.add(road);
-
-
-// --- 3D CHARACTER BUILDER WITH FULL FACIAL FEATURES ---
 function buildCharacterWithFace(group, cfg, isClient = false) {
   group.clear();
   const skinM = new THREE.MeshStandardMaterial({ color: cfg.skin });
   const shirtM = new THREE.MeshStandardMaterial({ color: cfg.shirt });
   const pantsM = new THREE.MeshStandardMaterial({ color: 0x1e293b });
 
-  // Legs & Torso
   const legs = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.82, 0.24), pantsM);
   legs.position.y = 0.41;
   group.add(legs);
@@ -276,12 +151,10 @@ function buildCharacterWithFace(group, cfg, isClient = false) {
   torso.position.y = 1.19;
   group.add(torso);
 
-  // Head
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.38, 0.36), skinM);
   head.position.y = 1.78;
   group.add(head);
 
-  // Eyes (Whites + Pupils) & Eyebrows
   const whiteM = new THREE.MeshStandardMaterial({ color: 0xffffff });
   const pupilM = new THREE.MeshStandardMaterial({ color: 0x111111 });
   const hairM = new THREE.MeshStandardMaterial({ color: 0x2b1b12 });
@@ -301,7 +174,6 @@ function buildCharacterWithFace(group, cfg, isClient = false) {
     group.add(brow);
   });
 
-  // 3D Nose & Mouth
   const nose = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.07, 0.06), skinM);
   nose.position.set(0, 1.77, 0.20);
   group.add(nose);
@@ -313,7 +185,6 @@ function buildCharacterWithFace(group, cfg, isClient = false) {
   mouth.position.set(0, 1.68, 0.185);
   group.add(mouth);
 
-  // Hard Hat (Player) or Hair (Client)
   if (!isClient) {
     const hatM = new THREE.MeshStandardMaterial({ color: cfg.hat, roughness: 0.25 });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), hatM);
@@ -340,18 +211,8 @@ function buildCharacterWithFace(group, cfg, isClient = false) {
   }
 }
 
-const previewAvatar = new THREE.Group();
-previewAvatar.position.set(2.2, 0.2, -1.2);
-scene.add(previewAvatar);
-buildCharacterWithFace(previewAvatar, state.playerConfig, false);
-
-// First-Person Viewmodel
-const viewModel = new THREE.Group();
-viewModel.position.set(0.32, -0.28, -0.55);
-camera.add(viewModel);
-scene.add(camera);
-
 function updateViewModel() {
+  if (!viewModel) return;
   viewModel.clear();
   const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.45), new THREE.MeshStandardMaterial({ color: state.playerConfig.shirt }));
   arm.position.set(0, -0.05, 0.15);
@@ -369,179 +230,192 @@ function updateViewModel() {
   shaft.position.set(0, 0.01, -0.30);
   viewModel.add(shaft);
 }
-
-
-// --- 1. BS ELECTRIC HEADQUARTERS (X: 0, Z: 0) ---
-const hqFloor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), woodMat);
-hqFloor.rotation.x = -Math.PI / 2;
-hqFloor.position.y = 0.03;
-scene.add(hqFloor);
-
-function makeWall(w, h, x, y, z, ry = 0, mat = wallMat) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.25), mat);
-  m.position.set(x, y, z);
-  m.rotation.y = ry;
-  m.castShadow = true;
-  m.receiveShadow = true;
-  scene.add(m);
-}
-makeWall(10, 3.6, 0, 1.8, -5);
-makeWall(10, 3.6, -5, 1.8, 0, Math.PI / 2);
-makeWall(3.5, 3.6, 5, 1.8, -3.25, Math.PI / 2);
-makeWall(3.5, 3.6, 5, 1.8, 3.25, Math.PI / 2);
-
-// HQ Desk & Glitchy Old Computer
-const desk = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 1.0), woodMat);
-desk.position.set(-2.5, 0.4, -3.5);
-scene.add(desk);
-
-const beigeMat = new THREE.MeshStandardMaterial({ color: 0xd6d3c9, roughness: 0.6 });
-const pcTower = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.55, 0.55), beigeMat);
-pcTower.position.set(-3.1, 1.08, -3.5);
-scene.add(pcTower);
-
-const monitor = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.48, 0.45), beigeMat);
-monitor.position.set(-2.3, 1.05, -3.5);
-scene.add(monitor);
-
-const screenMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.7 });
-const pcScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.36), screenMat);
-pcScreen.position.set(-2.3, 1.06, -3.27);
-scene.add(pcScreen);
-
-// --- 2. DRIVEABLE BS ELECTRIC WORK VAN ---
-const van = new THREE.Group();
-van.position.set(11.5, 0, 2);
-scene.add(van);
-
-const vanBody = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.9, 4.8), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 }));
-vanBody.position.y = 1.35;
-vanBody.castShadow = true;
-van.add(vanBody);
-
-const vanStripe = new THREE.Mesh(new THREE.BoxGeometry(2.34, 0.35, 4.82), new THREE.MeshStandardMaterial({ color: 0xd32f2f }));
-vanStripe.position.y = 1.25;
-van.add(vanStripe);
-
-const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.75, 0.1), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1 }));
-windshield.position.set(0, 1.75, -2.38);
-van.add(windshield);
-
-const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.3, 16);
-const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
-[[-1.1, -1.5], [1.1, -1.5], [-1.1, 1.5], [1.1, 1.5]].forEach(([wx, wz]) => {
-  const w = new THREE.Mesh(wheelGeo, wheelMat);
-  w.rotation.z = Math.PI / 2;
-  w.position.set(wx, 0.42, wz);
-  van.add(w);
-});
-
-// --- 3. RED TOOL SHACK STOREFRONT (X: 26, Z: -22) ---
-const shack = new THREE.Mesh(new THREE.BoxGeometry(8, 4, 8), new THREE.MeshStandardMaterial({ color: 0xb91c1c }));
-shack.position.set(26, 2, -22);
-scene.add(shack);
-
-const shackSign = new THREE.Mesh(new THREE.BoxGeometry(6.5, 1.0, 0.3), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
-shackSign.position.set(26, 4.5, -18);
-scene.add(shackSign);
-
-
-// --- FURNISHED CUSTOMER HOUSES ---
-const houses = [];
 const houseConfigs = [
   { id: 0, address: "104 Maple St", x: 0, z: -32, pay: 85, desc: "Living Room Outlet & Hall Switch" },
   { id: 1, address: "218 Oak Ave", x: 0, z: -64, pay: 115, desc: "Den Receptacle & Lamp Switch" }
 ];
 
-houseConfigs.forEach(cfg => {
-  const group = new THREE.Group();
-  group.position.set(cfg.x, 0, cfg.z);
-  scene.add(group);
+function setupWorld() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87b5d6);
+  scene.fog = new THREE.Fog(0x87b5d6, 35, 130);
 
-  // Floor & Exterior Walls (Doorway facing road on +X)
-  const fl = new THREE.Mesh(new THREE.PlaneGeometry(11, 11), woodMat);
-  fl.rotation.x = -Math.PI / 2;
-  fl.position.y = 0.03;
-  group.add(fl);
+  camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 160);
+  camera.position.set(0, 1.7, 2);
 
-  const addHWall = (w, h, x, y, z, ry = 0, mat = brickMat) => {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+  renderer.domElement.addEventListener('click', () => {
+    if (state.started && !state.paused) renderer.domElement.requestPointerLock();
+  });
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+  const sun = new THREE.DirectionalLight(0xfffbeb, 1.4);
+  sun.position.set(25, 45, 20);
+  sun.castShadow = true;
+  scene.add(sun);
+
+  const grassTex = createTex('grass'); grassTex.repeat.set(24, 24);
+  const roadTex = createTex('asphalt'); roadTex.repeat.set(1, 22);
+  const wallMat = new THREE.MeshStandardMaterial({ map: createTex('wall'), roughness: 0.85 });
+  const woodMat = new THREE.MeshStandardMaterial({ map: createTex('wood'), roughness: 0.7 });
+  const brickMat = new THREE.MeshStandardMaterial({ map: createTex('brick'), roughness: 0.8 });
+
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshStandardMaterial({ map: grassTex }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(10, 150), new THREE.MeshStandardMaterial({ map: roadTex }));
+  road.rotation.x = -Math.PI / 2;
+  road.position.set(14, 0.02, -30);
+  scene.add(road);
+
+  // HQ Building & Glitchy Computer
+  const hqFloor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), woodMat);
+  hqFloor.rotation.x = -Math.PI / 2;
+  hqFloor.position.y = 0.03;
+  scene.add(hqFloor);
+
+  const makeWall = (w, h, x, y, z, ry = 0, mat = wallMat) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.25), mat);
     m.position.set(x, y, z);
     m.rotation.y = ry;
-    group.add(m);
+    scene.add(m);
   };
-  addHWall(11, 3.6, 0, 1.8, -5.5);
-  addHWall(11, 3.6, 0, 1.8, 5.5);
-  addHWall(11, 3.6, -5.5, 1.8, 0, Math.PI / 2);
-  addHWall(3.8, 3.6, 5.5, 1.8, -3.6, Math.PI / 2);
-  addHWall(3.8, 3.6, 5.5, 1.8, 3.6, Math.PI / 2);
+  makeWall(10, 3.6, 0, 1.8, -5);
+  makeWall(10, 3.6, -5, 1.8, 0, Math.PI / 2);
+  makeWall(3.5, 3.6, 5, 1.8, -3.25, Math.PI / 2);
+  makeWall(3.5, 3.6, 5, 1.8, 3.25, Math.PI / 2);
 
-  // Furniture: Couch, Rug, Coffee Table & Floor Lamp
-  const rug = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.0), new THREE.MeshStandardMaterial({ color: 0x7f1d1d }));
-  rug.rotation.x = -Math.PI / 2;
-  rug.position.set(-1.5, 0.04, 0.5);
-  group.add(rug);
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 1.0), woodMat);
+  desk.position.set(-2.5, 0.4, -3.5);
+  scene.add(desk);
 
-  const couch = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 2.8), new THREE.MeshStandardMaterial({ color: 0x334155 }));
-  couch.position.set(-3.8, 0.42, 0.5);
-  group.add(couch);
+  const beigeMat = new THREE.MeshStandardMaterial({ color: 0xd6d3c9, roughness: 0.6 });
+  pcTower = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.55, 0.55), beigeMat);
+  pcTower.position.set(-3.1, 1.08, -3.5);
+  scene.add(pcTower);
 
-  const table = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.45, 1.6), woodMat);
-  table.position.set(-1.8, 0.22, 0.5);
-  group.add(table);
+  const monitor = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.48, 0.45), beigeMat);
+  monitor.position.set(-2.3, 1.05, -3.5);
+  scene.add(monitor);
 
-  const lampStand = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.18, 1.7), new THREE.MeshStandardMaterial({ color: 0xca8a04 }));
-  lampStand.position.set(-4.3, 0.85, -3.5);
-  group.add(lampStand);
+  screenMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.7 });
+  pcScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.36), screenMat);
+  pcScreen.position.set(-2.3, 1.06, -3.27);
+  scene.add(pcScreen);
 
-  // House Breaker Box
-  const breakerMesh = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.9, 0.15), new THREE.MeshStandardMaterial({ color: 0x475569 }));
-  breakerMesh.position.set(-2.5, 1.5, -5.3);
-  group.add(breakerMesh);
+  // Driveable Work Van
+  van = new THREE.Group();
+  van.position.set(11.5, 0, 2);
+  scene.add(van);
 
-  // Two Electrical Wall Boxes (1 Outlet, 1 Switch)
-  const outletBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.1), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
-  outletBox.position.set(0.5, 0.75, -5.32);
-  group.add(outletBox);
+  const vanBody = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.9, 4.8), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+  vanBody.position.y = 1.35;
+  van.add(vanBody);
 
-  const switchBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.1), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
-  switchBox.position.set(4.2, 1.35, -2.2);
-  switchBox.rotation.y = -Math.PI / 2;
-  group.add(switchBox);
+  const vanStripe = new THREE.Mesh(new THREE.BoxGeometry(2.34, 0.35, 4.82), new THREE.MeshStandardMaterial({ color: 0xd32f2f }));
+  vanStripe.position.y = 1.25;
+  van.add(vanStripe);
 
-  houses.push({
-    ...cfg,
-    group,
-    breakerMesh,
-    powerOn: true,
-    boxes: [
-      { id: 'outlet', label: '120V Duplex Outlet', mesh: outletBox, wired: { hot: false, neutral: false, ground: false }, done: false },
-      { id: 'switch', label: 'Single-Pole Light Switch', mesh: switchBox, wired: { hot: false, neutral: false, ground: false }, done: false }
-    ]
+  // Red Tool Shack
+  const shack = new THREE.Mesh(new THREE.BoxGeometry(8, 4, 8), new THREE.MeshStandardMaterial({ color: 0xb91c1c }));
+  shack.position.set(26, 2, -22);
+  scene.add(shack);
+
+  buildHousesAndNPCs(woodMat, brickMat);
+}
+function buildHousesAndNPCs(woodMat, brickMat) {
+  houseConfigs.forEach(cfg => {
+    const group = new THREE.Group();
+    group.position.set(cfg.x, 0, cfg.z);
+    scene.add(group);
+
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(11, 11), woodMat);
+    fl.rotation.x = -Math.PI / 2;
+    fl.position.y = 0.03;
+    group.add(fl);
+
+    const addHWall = (w, h, x, y, z, ry = 0) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.25), brickMat);
+      m.position.set(x, y, z);
+      m.rotation.y = ry;
+      group.add(m);
+    };
+    addHWall(11, 3.6, 0, 1.8, -5.5);
+    addHWall(11, 3.6, 0, 1.8, 5.5);
+    addHWall(11, 3.6, -5.5, 1.8, 0, Math.PI / 2);
+    addHWall(3.8, 3.6, 5.5, 1.8, -3.6, Math.PI / 2);
+    addHWall(3.8, 3.6, 5.5, 1.8, 3.6, Math.PI / 2);
+
+    // Furniture
+    const couch = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 2.8), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+    couch.position.set(-3.8, 0.42, 0.5);
+    group.add(couch);
+
+    const table = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.45, 1.6), woodMat);
+    table.position.set(-1.8, 0.22, 0.5);
+    group.add(table);
+
+    const breakerMesh = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.9, 0.15), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+    breakerMesh.position.set(-2.5, 1.5, -5.3);
+    group.add(breakerMesh);
+
+    const outletBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.1), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+    outletBox.position.set(0.5, 0.75, -5.32);
+    group.add(outletBox);
+
+    const switchBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.1), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+    switchBox.position.set(4.2, 1.35, -2.2);
+    switchBox.rotation.y = -Math.PI / 2;
+    group.add(switchBox);
+
+    houses.push({
+      ...cfg, group, breakerMesh, powerOn: true,
+      boxes: [
+        { id: 'outlet', label: '120V Duplex Outlet', mesh: outletBox, wired: { hot: false, neutral: false, ground: false }, done: false },
+        { id: 'switch', label: 'Single-Pole Light Switch', mesh: switchBox, wired: { hot: false, neutral: false, ground: false }, done: false }
+      ]
+    });
   });
-});
 
-// --- HOMEOWNER NPC ---
-const clientNPC = new THREE.Group();
-buildCharacterWithFace(clientNPC, { skin: '#f1c27d', shirt: '#78350f' }, true);
-clientNPC.position.set(-2, 0, -32);
-clientNPC.visible = false;
-scene.add(clientNPC);
+  previewAvatar = new THREE.Group();
+  previewAvatar.position.set(2.2, 0.2, -1.2);
+  scene.add(previewAvatar);
+  buildCharacterWithFace(previewAvatar, state.playerConfig, false);
 
+  viewModel = new THREE.Group();
+  viewModel.position.set(0.32, -0.28, -0.55);
+  camera.add(viewModel);
+  scene.add(camera);
+  if (state.started) {
+    scene.remove(previewAvatar);
+    updateViewModel();
+  }
 
-// --- INPUT & CHARACTER CREATOR ---
+  clientNPC = new THREE.Group();
+  buildCharacterWithFace(clientNPC, { skin: '#f1c27d', shirt: '#78350f' }, true);
+  clientNPC.visible = false;
+  scene.add(clientNPC);
+
+  animate();
+}
+
 const keys = {};
 let yaw = 0, pitch = 0, vanHeading = 0, vanSpeed = 0;
 
 window.addEventListener('keydown', e => {
   keys[e.code] = true;
-  if (!state.started) return;
-  if (e.code === 'KeyE' && !state.paused) handleInteract();
+  if (state.started && e.code === 'KeyE' && !state.paused) handleInteract();
 });
 window.addEventListener('keyup', e => keys[e.code] = false);
 
 document.addEventListener('mousemove', e => {
-  if (document.pointerLockElement === renderer.domElement && !state.paused && !state.driving) {
+  if (renderer && document.pointerLockElement === renderer.domElement && !state.paused && !state.driving) {
     yaw -= e.movementX * 0.0022;
     pitch = Math.max(-1.3, Math.min(1.3, pitch - e.movementY * 0.0022));
     camera.rotation.order = 'YXZ';
@@ -549,34 +423,8 @@ document.addEventListener('mousemove', e => {
     camera.rotation.x = pitch;
   }
 });
-
-renderer.domElement.addEventListener('click', () => {
-  if (state.started && !state.paused) renderer.domElement.requestPointerLock();
-});
-
-['hat-color', 'shirt-color', 'skin-color', 'char-stache'].forEach(id => {
-  document.getElementById(id).addEventListener('input', () => {
-    state.playerConfig.hat = document.getElementById('hat-color').value;
-    state.playerConfig.shirt = document.getElementById('shirt-color').value;
-    state.playerConfig.skin = document.getElementById('skin-color').value;
-    state.playerConfig.stache = document.getElementById('char-stache').value;
-    buildCharacterWithFace(previewAvatar, state.playerConfig, false);
-  });
-});
-
-document.getElementById('start-btn').addEventListener('click', () => {
-  state.playerConfig.name = document.getElementById('char-name').value.trim() || 'Sparky McGee';
-  document.getElementById('hud-player-name').textContent = state.playerConfig.name;
-  scene.remove(previewAvatar);
-  updateViewModel();
-  document.getElementById('creator-screen').classList.add('hidden');
-  document.getElementById('hud').classList.remove('hidden');
-  state.started = true;
-  renderer.domElement.requestPointerLock();
-});
-
-// --- INTERACTION SYSTEM (HQ PC, VAN, BREAKER, OUTLETS, SHOP) ---
 function handleInteract() {
+  if (!camera || !van) return;
   if (state.driving) {
     state.driving = false;
     viewModel.visible = true;
@@ -588,7 +436,7 @@ function handleInteract() {
   const p = camera.position;
 
   // 1. HQ Old Computer & Tower
-  if (p.distanceTo(pcScreen.position) < 2.3 || p.distanceTo(pcTower.position) < 2.3) {
+  if (p.distanceTo(pcScreen.position) < 2.4 || p.distanceTo(pcTower.position) < 2.4) {
     if (state.pcBroken) {
       state.pcBroken = false;
       screenMat.color.setHex(0x22c55e);
@@ -607,7 +455,7 @@ function handleInteract() {
     return;
   }
 
-  // 2. Van Rear Cargo (Grab Supplies) vs Van Cab (Drive)
+  // 2. Van Rear Cargo vs Van Cab
   const rearWorld = van.localToWorld(new THREE.Vector3(0, 1.2, 2.7));
   if (p.distanceTo(rearWorld) < 2.4) {
     if (!state.carryingKit && state.vanSupplies > 0) {
@@ -648,7 +496,7 @@ function handleInteract() {
       box.mesh.getWorldPosition(boxPos);
       if (p.distanceTo(boxPos) < 2.3 && !box.done) {
         if (!state.carryingKit) {
-          setObjective('You need an Outlet/Switch Kit! Grab one from the back of your van.');
+          setObjective('Grab an Outlet/Switch Kit from the back of your van first!');
           return;
         }
         openWiringMiniGame(h, box);
@@ -658,8 +506,6 @@ function handleInteract() {
   }
 }
 
-
-// --- HQ DISPATCH & WIRING MINI-GAME LOGIC ---
 function openDispatchPC() {
   const list = document.getElementById('job-list');
   list.innerHTML = '';
@@ -684,11 +530,10 @@ function openDispatchPC() {
   });
   openModal('pc-modal');
 }
-
 function openWiringMiniGame(house, box) {
   state.currentWiringBox = { house, box };
   state.selectedWire = null;
-  document.getElementById('wiring-title').textContent = `Wire ${box.label}`;
+  document.getElementById('wiring-title').textContent = `DIAGNOSTIC // ${box.label.toUpperCase()}`;
   document.getElementById('device-type-label').textContent = box.id.toUpperCase();
 
   const badge = document.getElementById('power-badge');
@@ -696,8 +541,7 @@ function openWiringMiniGame(house, box) {
   badge.className = house.powerOn ? 'power-live' : 'power-off';
 
   ['hot', 'neutral', 'ground'].forEach(t => {
-    const btn = document.getElementById(`term-${t}`);
-    btn.classList.toggle('wired', box.wired[t]);
+    document.getElementById(`term-${t}`).classList.toggle('wired', box.wired[t]);
   });
   document.getElementById('wiring-feedback').textContent = 'Click a wire on the left, then its matching screw.';
   openModal('wiring-modal');
@@ -716,7 +560,7 @@ window.connectTerminal = function(termType) {
   if (house.powerOn && state.selectedWire === 'hot') {
     state.cash = Math.max(0, state.cash - 15);
     updateHUD();
-    document.getElementById('wiring-feedback').textContent = 'ZAP! You touched live 120V! -$15 Medical Tape Penalty. Turn off the breaker!';
+    document.getElementById('wiring-feedback').textContent = 'ZAP! Touched live 120V! -$15 Medical Tape Penalty. Flip the breaker off!';
     return;
   }
 
@@ -729,10 +573,21 @@ window.connectTerminal = function(termType) {
   document.getElementById(`term-${termType}`).classList.add('wired');
   document.getElementById('wiring-feedback').textContent = `Secured ${termType.toUpperCase()} terminal!`;
 
-  // 1-in-15 chance for annoying homeowner to interrupt!
+  // 1-in-15 chance for annoying homeowner interruption
   if (Math.floor(Math.random() * 15) === 0) {
     closeModal('wiring-modal');
-    triggerRagebaitClient();
+    const qObj = ragebaitQuestions[Math.floor(Math.random() * ragebaitQuestions.length)];
+    document.getElementById('client-question').textContent = `"${qObj.q}"`;
+    const boxEl = document.getElementById('client-answers');
+    boxEl.innerHTML = '';
+    qObj.a.forEach(txt => {
+      const b = document.createElement('button');
+      b.className = 'dialog-option';
+      b.textContent = txt;
+      b.onclick = () => closeModal('client-modal');
+      boxEl.appendChild(b);
+    });
+    openModal('client-modal');
     return;
   }
 
@@ -755,22 +610,6 @@ window.connectTerminal = function(termType) {
   }
 };
 
-function triggerRagebaitClient() {
-  const qObj = ragebaitQuestions[Math.floor(Math.random() * ragebaitQuestions.length)];
-  document.getElementById('client-question').textContent = `"${qObj.q}"`;
-  const box = document.getElementById('client-answers');
-  box.innerHTML = '';
-  qObj.a.forEach(txt => {
-    const b = document.createElement('button');
-    b.className = 'dialog-option';
-    b.textContent = txt;
-    b.onclick = () => closeModal('client-modal');
-    box.appendChild(b);
-  });
-  openModal('client-modal');
-}
-
-// --- SHOP & MODALS ---
 window.buyRestock = function() {
   if (state.cash < 20) return;
   state.cash -= 20;
@@ -790,8 +629,8 @@ window.buyTool = function(key, cost) {
   updateHUD();
 };
 
-window.openModal = id => { state.paused = true; document.exitPointerLock(); document.getElementById(id).classList.remove('hidden'); };
-window.closeModal = id => { state.paused = false; document.getElementById(id).classList.add('hidden'); renderer.domElement.requestPointerLock(); };
+window.openModal = id => { state.paused = true; if (document.exitPointerLock) document.exitPointerLock(); document.getElementById(id).classList.remove('hidden'); };
+window.closeModal = id => { state.paused = false; document.getElementById(id).classList.add('hidden'); if (renderer) try { renderer.domElement.requestPointerLock(); } catch (e) {} };
 function setObjective(t) { document.getElementById('hud-objective').textContent = `Objective: ${t}`; }
 
 function updateHUD() {
@@ -802,20 +641,19 @@ function updateHUD() {
   document.getElementById('tool-name').textContent = names[state.tool];
 }
 
-// --- MAIN LOOP ---
-const clock = new THREE.Clock();
-function animate() {
+let lastTime = performance.now();
+function animate(now = performance.now()) {
   requestAnimationFrame(animate);
-  const dt = clock.getDelta();
+  const dt = Math.min(0.1, (now - lastTime) / 1000);
+  lastTime = now;
 
-  if (!state.started) previewAvatar.rotation.y += dt * 0.8;
+  if (!state.started && previewAvatar) previewAvatar.rotation.y += dt * 0.8;
 
-  if (state.started && !state.paused) {
+  if (state.started && !state.paused && camera && van) {
     if (state.driving) {
       if (keys['KeyW']) vanSpeed = Math.min(18, vanSpeed + 22 * dt);
       else if (keys['KeyS']) vanSpeed = Math.max(-8, vanSpeed - 22 * dt);
       else vanSpeed *= 0.94;
-
       if (Math.abs(vanSpeed) > 0.2) {
         const dir = vanSpeed > 0 ? 1 : -1;
         if (keys['KeyA']) vanHeading += 2.1 * dt * dir;
@@ -824,7 +662,6 @@ function animate() {
       van.rotation.y = vanHeading;
       van.position.x -= Math.sin(vanHeading) * vanSpeed * dt;
       van.position.z -= Math.cos(vanHeading) * vanSpeed * dt;
-
       camera.position.set(van.position.x + Math.sin(vanHeading) * 7, 4.2, van.position.z + Math.cos(vanHeading) * 7);
       camera.lookAt(van.position.x, 1.4, van.position.z);
     } else {
@@ -836,19 +673,16 @@ function animate() {
       if (keys['KeyD']) camera.position.addScaledVector(rgt, spd);
       if (keys['KeyA']) camera.position.addScaledVector(rgt, -spd);
     }
-
-    if (clientNPC.visible && state.activeJob) {
-      clientNPC.lookAt(camera.position.x, 0, camera.position.z);
-    }
+    if (clientNPC && clientNPC.visible && state.activeJob) clientNPC.lookAt(camera.position.x, 0, camera.position.z);
   }
-  renderer.render(scene, camera);
+  if (renderer && scene && camera) renderer.render(scene, camera);
 }
 
 window.addEventListener('resize', () => {
+  if (!camera || !renderer) return;
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
-animate();
 
-
+initEngine();
