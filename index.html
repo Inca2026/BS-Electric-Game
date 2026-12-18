@@ -3,57 +3,64 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BS Electric — Master Electrician Simulator</title>
+  <title>BS Electric — BS-OS Field Terminal</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 
 <div id="canvas-container"></div>
 
-<!-- 1. CHARACTER CREATOR -->
+<!-- 1. CHARACTER CREATOR (BS-OS TERMINAL WINDOW) -->
 <div id="creator-screen" class="overlay">
-  <div class="panel">
-    <div class="brand-badge">LICENSE PENDING</div>
-    <h1 class="icon-heading">
-      <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>
-      BS Electric
-    </h1>
-    <p>Customize your electrician before clocking in at HQ.</p>
-
-    <div class="form-group">
-      <label>Electrician Name</label>
-      <input type="text" id="char-name" value="Sparky McGee" maxlength="20" />
+  <div class="os-window">
+    <div class="os-titlebar">
+      <div class="os-title">
+        <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>
+        <span>BS-OS v4.2 // EMPLOYEE_ONBOARDING.EXE</span>
+      </div>
+      <div class="os-dots"><span></span><span></span><span></span></div>
     </div>
 
-    <div class="color-row">
-      <div class="form-group">
-        <label>Hard Hat</label>
-        <input type="color" id="hat-color" value="#ffca28" />
-      </div>
-      <div class="form-group">
-        <label>Work Shirt</label>
-        <input type="color" id="shirt-color" value="#1e88e5" />
-      </div>
-      <div class="form-group">
-        <label>Skin Tone</label>
-        <input type="color" id="skin-color" value="#e0ac69" />
-      </div>
-    </div>
+    <div class="os-body">
+      <div class="brand-badge">LICENSE PENDING // FIELD DIVISION</div>
+      <h1>BS Electric</h1>
+      <p>Configure your technician badge and uniform before clocking into HQ.</p>
 
-    <div class="form-group">
-      <label>Facial Hair</label>
-      <select id="char-stache">
-        <option value="stache">Union Thick Mustache</option>
-        <option value="beard">Grizzled Journeyman Beard</option>
-        <option value="none">Clean Shaven Apprentice</option>
-      </select>
-    </div>
+      <div class="form-group">
+        <label>Electrician Name</label>
+        <input type="text" id="char-name" value="Sparky McGee" maxlength="20" />
+      </div>
 
-    <button id="start-btn">Clock In at HQ</button>
+      <div class="color-row">
+        <div class="form-group">
+          <label>Hard Hat</label>
+          <input type="color" id="hat-color" value="#ffca28" />
+        </div>
+        <div class="form-group">
+          <label>Work Shirt</label>
+          <input type="color" id="shirt-color" value="#1e88e5" />
+        </div>
+        <div class="form-group">
+          <label>Skin Tone</label>
+          <input type="color" id="skin-color" value="#e0ac69" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Facial Hair</label>
+        <select id="char-stache">
+          <option value="stache">Union Thick Mustache</option>
+          <option value="beard">Grizzled Journeyman Beard</option>
+          <option value="none">Clean Shaven Apprentice</option>
+        </select>
+      </div>
+
+      <button id="start-btn" class="btn-primary">Clock In at HQ</button>
+    </div>
   </div>
 </div>
 
-<!-- 2. IN-GAME HUD -->
+<!-- 2. IN-GAME HUD (OS TASKBAR STYLE) -->
 <div id="hud" class="hidden">
   <div id="top-bar">
     <div class="hud-cluster">
@@ -88,120 +95,134 @@
 </div>
 <!-- 3. HQ COMPUTER DISPATCH MODAL -->
 <div id="pc-modal" class="overlay hidden">
-  <div class="panel pc-crt">
-    <div class="crt-header">
-      <span>BS-DOS v4.2 // DISPATCH TERMINAL</span>
+  <div class="os-window os-crt">
+    <div class="os-titlebar crt-bar">
+      <span>BS-DOS v4.2 // DISPATCH_TERMINAL.SYS</span>
       <span class="crt-status">ONLINE</span>
     </div>
-    <h2>Available Service Calls</h2>
-    <p>Select a house call, grab supplies from your van outside, and drive over.</p>
-    <div id="job-list"></div>
-    <button class="btn-secondary" onclick="closeModal('pc-modal')">Log Off [ESC]</button>
+    <div class="os-body">
+      <h2>Available Service Calls</h2>
+      <p>Select a house call, grab supplies from your van outside, and drive over.</p>
+      <div id="job-list"></div>
+      <button class="btn-secondary" onclick="closeModal('pc-modal')">Log Off [ESC]</button>
+    </div>
   </div>
 </div>
 
 <!-- 4. MANUAL OUTLET / SWITCH WIRING MODAL -->
 <div id="wiring-modal" class="overlay hidden">
-  <div class="panel wiring-panel">
-    <div class="wiring-header">
-      <h2 id="wiring-title">Wire Duplex Receptacle</h2>
+  <div class="os-window wiring-panel">
+    <div class="os-titlebar">
+      <span id="wiring-title">DIAGNOSTIC // WIRE_RECEPTACLE.EXE</span>
       <span id="power-badge" class="power-live">CIRCUIT LIVE (120V)</span>
     </div>
-    <p class="wiring-hint">Step 1: Click a wire on the left. Step 2: Click its matching terminal screw on the right.</p>
+    <div class="os-body">
+      <p class="wiring-hint">Step 1: Click a wire on the left. Step 2: Click its matching terminal screw on the right.</p>
 
-    <div class="wiring-board">
-      <div class="wire-column" id="wire-sources">
-        <button class="wire-btn wire-black" data-wire="hot" onclick="selectWire('hot')">Hot Wire (Black)</button>
-        <button class="wire-btn wire-white" data-wire="neutral" onclick="selectWire('neutral')">Neutral Wire (White)</button>
-        <button class="wire-btn wire-copper" data-wire="ground" onclick="selectWire('ground')">Ground (Bare Copper)</button>
-      </div>
+      <div class="wiring-board">
+        <div class="wire-column" id="wire-sources">
+          <button class="wire-btn wire-black" data-wire="hot" onclick="selectWire('hot')">Hot Wire (Black)</button>
+          <button class="wire-btn wire-white" data-wire="neutral" onclick="selectWire('neutral')">Neutral Wire (White)</button>
+          <button class="wire-btn wire-copper" data-wire="ground" onclick="selectWire('ground')">Ground (Bare Copper)</button>
+        </div>
 
-      <div class="device-body">
-        <div class="device-face" id="device-type-label">120V OUTLET</div>
-        <div class="terminal-row">
-          <button class="screw-btn screw-brass" id="term-hot" onclick="connectTerminal('hot')">Brass Screw (Hot)</button>
-          <button class="screw-btn screw-silver" id="term-neutral" onclick="connectTerminal('neutral')">Silver Screw (Neutral)</button>
-          <button class="screw-btn screw-green" id="term-ground" onclick="connectTerminal('ground')">Green Screw (Ground)</button>
+        <div class="device-body">
+          <div class="device-face" id="device-type-label">120V OUTLET</div>
+          <div class="terminal-row">
+            <button class="screw-btn screw-brass" id="term-hot" onclick="connectTerminal('hot')">Brass Screw (Hot)</button>
+            <button class="screw-btn screw-silver" id="term-neutral" onclick="connectTerminal('neutral')">Silver Screw (Neutral)</button>
+            <button class="screw-btn screw-green" id="term-ground" onclick="connectTerminal('ground')">Green Screw (Ground)</button>
+          </div>
         </div>
       </div>
-    </div>
 
-    <div id="wiring-feedback" class="wiring-status">Select a wire to begin...</div>
-    <button class="btn-secondary" onclick="closeModal('wiring-modal')">Step Back</button>
+      <div id="wiring-feedback" class="wiring-status">Select a wire to begin...</div>
+      <button class="btn-secondary" onclick="closeModal('wiring-modal')">Step Back</button>
+    </div>
   </div>
 </div>
 
 <!-- 5. RAGEBAIT CLIENT DIALOGUE MODAL -->
 <div id="client-modal" class="overlay hidden">
-  <div class="panel panel-warning">
-    <h2 class="icon-heading">
-      <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4a2 2 0 00-2 2v18l4-4h14a2 2 0 002-2V4a2 2 0 00-2-2zm-3 9H7V9h10v2zm-4 4H7v-2h6v2z"/></svg>
-      Homeowner (Standing 4 Inches Behind You)
-    </h2>
-    <p id="client-question" class="client-quote"></p>
-    <div id="client-answers"></div>
+  <div class="os-window os-warning">
+    <div class="os-titlebar warn-bar">
+      <div class="os-title">
+        <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4a2 2 0 00-2 2v18l4-4h14a2 2 0 002-2V4a2 2 0 00-2-2zm-3 9H7V9h10v2zm-4 4H7v-2h6v2z"/></svg>
+        <span>ALERT // HOMEOWNER_INTERRUPTION.MSG</span>
+      </div>
+      <span>1-IN-15 EVENT</span>
+    </div>
+    <div class="os-body">
+      <p id="client-question" class="client-quote"></p>
+      <div id="client-answers"></div>
+    </div>
   </div>
 </div>
-
-
 <!-- 6. RED TOOL SHACK MODAL -->
 <div id="shop-modal" class="overlay hidden">
-  <div class="panel">
-    <h2 class="icon-heading">
-      <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M20 7h-4V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2zm-10-2h4v2h-4V5zm3 9h-2v2H9v-2H7v-2h2v-2h2v2h2v2z"/></svg>
-      Red Tool Shack
-    </h2>
-    <p>Pro tools & van restocks. Balance: <strong class="money" id="shop-cash">$50</strong></p>
-
-    <div class="shop-item">
-      <div>
-        <strong>Van Supply Restock (+4 Kits)</strong><br>
-        <small class="item-desc">Outlets, switches, wire nuts & Romex</small>
+  <div class="os-window">
+    <div class="os-titlebar">
+      <div class="os-title">
+        <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="currentColor"><path d="M20 7h-4V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2zm-10-2h4v2h-4V5zm3 9h-2v2H9v-2H7v-2h2v-2h2v2h2v2z"/></svg>
+        <span>RED_TOOL_SHACK // POS_TERMINAL.EXE</span>
       </div>
-      <button onclick="buyRestock()">Restock ($20)</button>
+      <strong class="money" id="shop-cash">$50</strong>
     </div>
+    <div class="os-body">
+      <p>Pro-grade tools & van cargo restocks.</p>
 
-    <div class="shop-item">
-      <div>
-        <strong>Red Insulated Linesman Pliers</strong><br>
-        <small class="item-desc">Faster screw tightening & clean loops</small>
+      <div class="shop-item">
+        <div>
+          <strong>Van Supply Restock (+4 Kits)</strong><br>
+          <small class="item-desc">Outlets, switches, wire nuts & Romex</small>
+        </div>
+        <button onclick="buyRestock()">Restock ($20)</button>
       </div>
-      <button id="buy-pliers" onclick="buyTool('pliers', 45)">Buy ($45)</button>
-    </div>
 
-    <div class="shop-item">
-      <div>
-        <strong>Red M18 Brushless Impact Driver</strong><br>
-        <small class="item-desc">Instant terminal torque + shop flex</small>
+      <div class="shop-item">
+        <div>
+          <strong>Red Insulated Linesman Pliers</strong><br>
+          <small class="item-desc">Faster screw tightening & clean loops</small>
+        </div>
+        <button id="buy-pliers" onclick="buyTool('pliers', 45)">Buy ($45)</button>
       </div>
-      <button id="buy-impact" onclick="buyTool('impact', 110)">Buy ($110)</button>
-    </div>
 
-    <div class="shop-item">
-      <div>
-        <strong>Non-Contact Voltage Tester</strong><br>
-        <small class="item-desc">Alerts you before touching live 120V</small>
+      <div class="shop-item">
+        <div>
+          <strong>Red M18 Brushless Impact Driver</strong><br>
+          <small class="item-desc">Instant terminal torque + shop flex</small>
+        </div>
+        <button id="buy-impact" onclick="buyTool('impact', 110)">Buy ($110)</button>
       </div>
-      <button id="buy-tester" onclick="buyTool('tester', 30)">Buy ($30)</button>
-    </div>
 
-    <button class="btn-secondary" onclick="closeModal('shop-modal')">Exit Store</button>
+      <div class="shop-item">
+        <div>
+          <strong>Non-Contact Voltage Tester</strong><br>
+          <small class="item-desc">Alerts you before touching live 120V</small>
+        </div>
+        <button id="buy-tester" onclick="buyTool('tester', 30)">Buy ($30)</button>
+      </div>
+
+      <button class="btn-secondary" onclick="closeModal('shop-modal')">Exit Store</button>
+    </div>
   </div>
 </div>
 
 <!-- 7. JOB COMPLETE MODAL -->
 <div id="win-modal" class="overlay hidden">
-  <div class="panel panel-success">
-    <h1 class="title-success">Invoice Paid!</h1>
-    <p id="win-summary"></p>
-    <button onclick="closeModal('win-modal')">Back to Work</button>
+  <div class="os-window os-success">
+    <div class="os-titlebar success-bar">
+      <span>BS-OS // INVOICE_CLEARED.LOG</span>
+      <span>PAID</span>
+    </div>
+    <div class="os-body">
+      <h1 class="title-success">Invoice Paid!</h1>
+      <p id="win-summary"></p>
+      <button onclick="closeModal('win-modal')">Back to Work</button>
+    </div>
   </div>
 </div>
 
 <script type="module" src="script.js"></script>
 </body>
 </html>
-
-
-
-
