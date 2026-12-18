@@ -3,32 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BS Electric — BS-OS Field Terminal</title>
+  <title>BS Electric — Co-Op Field Simulator</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 
 <div id="canvas-container"></div>
 
-<!-- 1. CHARACTER CREATOR (BS-OS TERMINAL WINDOW) -->
+<!-- 1. CHARACTER CREATOR & MULTIPLAYER LOBBY -->
 <div id="creator-screen" class="overlay">
   <div class="os-window">
     <div class="os-titlebar">
       <div class="os-title">
         <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>
-        <span>BS-OS v4.2 // EMPLOYEE_ONBOARDING.EXE</span>
+        <span>BS-OS v5.0 // FIELD_DISPATCH_CLIENT</span>
       </div>
       <div class="os-dots"><span></span><span></span><span></span></div>
     </div>
 
     <div class="os-body">
-      <div class="brand-badge">LICENSE PENDING // FIELD DIVISION</div>
+      <div class="brand-badge">CO-OP READY // PEERJS NETCODE</div>
       <h1>BS Electric</h1>
-      <p>Configure your technician badge and uniform before clocking into HQ.</p>
+      <p>Customize your electrician and clock in solo or with a co-op crew.</p>
 
       <div class="form-group">
         <label>Electrician Name</label>
-        <input type="text" id="char-name" value="Sparky McGee" maxlength="20" />
+        <input type="text" id="char-name" value="Tyler" maxlength="18" />
       </div>
 
       <div class="color-row">
@@ -55,23 +55,33 @@
         </select>
       </div>
 
-      <button id="start-btn" class="btn-primary">Clock In at HQ</button>
+      <div class="mp-box">
+        <label>Multiplayer Co-Op (Optional)</label>
+        <div class="mp-row">
+          <input type="text" id="join-code-input" placeholder="Paste Friend's Room ID..." />
+          <button type="button" id="join-btn" class="btn-secondary btn-inline">Join</button>
+        </div>
+        <div id="mp-lobby-status" class="mp-status">Mode: Solo / Host Room on Clock-In</div>
+      </div>
+
+      <button id="start-btn">Clock In & Host Lobby</button>
     </div>
   </div>
 </div>
 
-<!-- 2. IN-GAME HUD (OS TASKBAR STYLE) -->
+<!-- 2. IN-GAME HUD -->
 <div id="hud" class="hidden">
   <div id="top-bar">
     <div class="hud-cluster">
       <div class="stat-pill icon-pill">
         <svg class="ui-icon-sm" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a7 7 0 00-7 7v2H3v2h18v-2h-2v-2a7 7 0 00-7-7zm-1 2h2v5h-2V5zM6 16a6 6 0 0012 0H6z"/></svg>
-        <span id="hud-player-name">Sparky McGee</span>
+        <span id="hud-player-name">Tyler</span>
       </div>
       <div class="stat-pill mode-pill" id="hud-mode">ON FOOT</div>
+      <button id="copy-id-btn" class="stat-pill mp-pill" title="Click to copy Room ID for friends">Room ID: Connecting...</button>
     </div>
 
-    <div class="stat-pill objective-pill" id="hud-objective">Objective: Use the HQ Computer to Accept a Job</div>
+    <div class="stat-pill objective-pill" id="hud-objective">Use HQ Computer to Accept a Job</div>
 
     <div class="hud-cluster">
       <div class="stat-pill carry-pill" id="hud-carry">Hands: Empty</div>
@@ -80,14 +90,14 @@
   </div>
 
   <div id="crosshair"></div>
-  <div id="prompt-text">WASD: Move | Mouse: Look | E: Interact</div>
+  <div id="prompt-text" class="hidden">Press [E] to Interact</div>
 
   <div id="hotbar">
-    <div class="slot selected" id="slot-1">
+    <div class="slot selected">
       <span class="slot-key">EQUIPPED TOOL</span>
       <span class="slot-name" id="tool-name">Red Flathead Screwdriver</span>
     </div>
-    <div class="slot" id="slot-2">
+    <div class="slot">
       <span class="slot-key">VAN CARGO</span>
       <span class="slot-name" id="van-stock">4x Outlet/Switch Kits</span>
     </div>
@@ -97,7 +107,7 @@
 <div id="pc-modal" class="overlay hidden">
   <div class="os-window os-crt">
     <div class="os-titlebar crt-bar">
-      <span>BS-DOS v4.2 // DISPATCH_TERMINAL.SYS</span>
+      <span>BS-DOS v5.0 // DISPATCH_TERMINAL.SYS</span>
       <span class="crt-status">ONLINE</span>
     </div>
     <div class="os-body">
@@ -182,7 +192,7 @@
       <div class="shop-item">
         <div>
           <strong>Red Insulated Linesman Pliers</strong><br>
-          <small class="item-desc">Faster screw tightening & clean loops</small>
+          <small class="item-desc">Upgrades 3D tool & terminal speed</small>
         </div>
         <button id="buy-pliers" onclick="buyTool('pliers', 45)">Buy ($45)</button>
       </div>
@@ -190,7 +200,7 @@
       <div class="shop-item">
         <div>
           <strong>Red M18 Brushless Impact Driver</strong><br>
-          <small class="item-desc">Instant terminal torque + shop flex</small>
+          <small class="item-desc">Upgrades 3D impact driver viewmodel</small>
         </div>
         <button id="buy-impact" onclick="buyTool('impact', 110)">Buy ($110)</button>
       </div>
@@ -198,7 +208,7 @@
       <div class="shop-item">
         <div>
           <strong>Non-Contact Voltage Tester</strong><br>
-          <small class="item-desc">Alerts you before touching live 120V</small>
+          <small class="item-desc">Prevents live 120V shock penalties</small>
         </div>
         <button id="buy-tester" onclick="buyTool('tester', 30)">Buy ($30)</button>
       </div>
