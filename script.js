@@ -3,27 +3,27 @@ const state = {
   started: false,
   paused: false,
   driving: false,
+  soloMode: false,
   cash: 50,
   vanSupplies: 4,
   carryingKit: false,
   pcBroken: false,
   tool: 'screwdriver',
   owned: { screwdriver: true, pliers: false, impact: false, tester: false },
-  playerConfig: { name: 'Tyler', hat: '#ffca28', shirt: '#1e88e5', skin: '#e0ac69', stache: 'stache' },
+  playerConfig: { name: 'Gage', hat: '#ffca28', shirt: '#1e88e5', skin: '#e0ac69', stache: 'stache' },
   activeJob: null,
   currentWiringBox: null,
+  selectedWire: null,
   peerId: null
 };
 
 let THREE = null;
 let scene, camera, renderer, previewAvatar, viewModel, van, pcScreen, pcTower, screenMat, clientNPC;
-let vanWheels = [], brakeLightMat = null;
 const houses = [];
-const doors = []; // Hinged interactive doors { pivot, open, collider }
 const colliders = [];
 const remotePlayers = new Map();
 let peer = null;
-const connections = new Map(); // peerId -> DataConnection
+const connections = [];
 
 // --- 12 UNIQUE RAGEBAIT HOMEOWNER QUESTIONS (1-IN-15 CHANCE) ---
 const ragebaitQuestions = [
@@ -34,66 +34,80 @@ const ragebaitQuestions = [
   { q: "I already tried fixing this outlet with a butter knife and electrical tape. Why didn't that pass inspection?", a: ["Because a butter knife is not a UL-listed busbar.", "I'm amazed you're still standing here asking me that.", "Let's just focus on keeping your house from exploding."] },
   { q: "Why do outlets need three prongs? Two worked fine in 1954 and nobody died.", a: ["Plenty of people got shocked in 1954, actually.", "The third prong grounds your toaster so it doesn't bite you.", "Would you like me to remove your seatbelts too?"] },
   { q: "Are you sure the white wire doesn't go on the gold screw? White and gold look way nicer together.", a: ["Electrical code doesn't care about interior design.", "White on brass creates a reverse-polarity hazard.", "Please let the licensed guy pick the colors."] },
-  { q: "Can you wire my hot tub into this bedroom light switch? Seems way easier than running a new line.", a: ["A hot tub pulls 50 amps; this switch handles 15.", "That's a great way to melt your bedroom wall.", "No. Absolutely not."] }
+  { q: "You've been kneeling there for forty seconds. Are you milking the clock?", a: ["I'm stripping 12-gauge Romex without nicking the copper.", "Every time you talk to me, I lose count of my turns.", "I'm charging flat-rate, not hourly, so relax."] },
+  { q: "Can you wire my hot tub into this bedroom light switch? Seems way easier than running a new line.", a: ["A hot tub pulls 50 amps; this switch handles 15.", "That's a great way to melt your bedroom wall.", "No. Absolutely not."] },
+  { q: "My uncle said ground wires are optional if your house sits on dry dirt.", a: ["Tell your uncle to stay away from breaker panels.", "Dirt is literally what we ground the entire system into.", "I'm pretending I didn't hear that."] },
+  { q: "Why don't they just make electricity wireless like Wi-Fi so I don't have to pay you?", a: ["Tesla tried that over a century ago. It didn't pan out.", "Because 240 volts flying through the air would fry your cat.", "Sign the work order and I'll be out of your hair."] },
+  { q: "If a breaker keeps tripping, can't we just tape the handle so it stays ON?", a: ["Breakers are built internally to trip even if taped.", "Taping a breaker defeats the only thing stopping a fire.", "Please never touch your panel again."] }
 ];
 
-// --- BULLETPROOF PEERJS INITIALIZATION (RUNS IMMEDIATELY ON LOAD) ---
-async function initPeerJS() {
-  const peerUrl = ['https://', 'esm.sh/', 'peerjs@1.5.4'].join('');
-  try {
-    const mod = await import(peerUrl);
-    const PeerClass = mod.Peer || mod.default;
-    const roomSlug = 'bse-' + Math.random().toString(36).substring(2, 7);
+// --- CLEAN CDN SCRIPT INJECTOR (NO URL TRUNCATION OR DUPLICATE HTTPS) ---
+function loadExternalScript(parts) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = parts.join('');
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
 
-    peer = new PeerClass(roomSlug, {
-      config: {
-        iceServers: [
-          { urls: 'stun:https://google.com' },
-          { urls: 'stun:https://google.com' }
-        ]
-      }
-    });
+async function initPeerLobby() {
+  const badge = document.getElementById('net-badge');
+  const hostInput = document.getElementById('host-code-display');
+
+  try {
+    await loadExternalScript([
+      'https://',
+      'unpkg.com/',
+      'peerjs@1.5.4/',
+      'dist/',
+      'peerjs.min.js'
+    ]);
+
+    const shortCode = 'BS-' + Math.random().toString(36).substring(2, 7).toUpperCase();
+    peer = new window.Peer(shortCode, { debug: 0 });
 
     peer.on('open', id => {
       state.peerId = id;
-      document.getElementById('my-peer-id').value = id;
-      const badge = document.getElementById('peer-badge');
-      badge.textContent = 'ONLINE';
-      badge.className = 'peer-ready';
-      updateCrewCount();
+      hostInput.value = id;
+      badge.textContent = 'Online // Ready';
+      badge.style.color = '#4ade80';
+      document.getElementById('copy-id-btn').textContent = `Room: ${id}`;
     });
 
-    peer.on('connection', conn => bindPeerConnection(conn));
+    peer.on('connection', conn => setupPeerConnection(conn));
+
     peer.on('error', err => {
-      document.getElementById('mp-lobby-status').textContent = `Network note: ${err.type}`;
+      badge.textContent = 'Network Limited (Solo Ready)';
+      hostInput.value = 'Unavailable';
     });
-  } catch (err) {
-    document.getElementById('peer-badge').textContent = 'SOLO MODE';
+  } catch (e) {
+    badge.textContent = 'Offline Mode';
+    hostInput.value = 'Offline';
   }
 }
+function setupPeerConnection(conn) {
+  connections.push(conn);
+  const updateCount = () => {
+    const openCount = connections.filter(c => c.open).length + 1;
+    document.getElementById('mp-lobby-status').textContent = `Crew Connected: ${openCount} Electrician(s)`;
+  };
 
-function bindPeerConnection(conn) {
   conn.on('open', () => {
-    connections.set(conn.peer, conn);
-    updateCrewCount();
+    updateCount();
     conn.send({ type: 'hello', id: state.peerId, cfg: state.playerConfig });
   });
 
-  conn.on('close', () => {
-    connections.delete(conn.peer);
-    const rp = remotePlayers.get(conn.peer);
-    if (rp && scene) scene.remove(rp.group);
-    remotePlayers.delete(conn.peer);
-    updateCrewCount();
-  });
+  conn.on('close', updateCount);
 
   conn.on('data', data => {
+    if (!THREE || !scene) return;
     if (data.type === 'hello' || data.type === 'move') {
-      if (!THREE || !scene) return;
       let rp = remotePlayers.get(data.id);
       if (!rp) {
         const grp = new THREE.Group();
-        buildCharacterWithFace(grp, data.cfg || state.playerConfig, false, data.cfg?.name || 'Crew');
+        buildCharacterWithFace(grp, data.cfg || state.playerConfig, false);
         scene.add(grp);
         rp = { group: grp, targetPos: new THREE.Vector3(0, 0, 2), targetYaw: 0 };
         remotePlayers.set(data.id, rp);
@@ -107,27 +121,19 @@ function bindPeerConnection(conn) {
     } else if (data.type === 'job_done') {
       state.cash += data.pay;
       updateHUD();
-      setObjective(`Teammate finished ${data.address}! +$${data.pay}`);
-    } else if (data.type === 'door') {
-      const d = doors[data.idx];
-      if (d) toggleDoorState(d, data.open, false);
+      setObjective(`Co-op teammate finished ${data.address}! +$${data.pay}`);
     }
   });
 }
 
-function updateCrewCount() {
-  const count = 1 + connections.size;
-  document.getElementById('mp-lobby-status').textContent = `Crew Connected: ${count} Electrician(s)`;
-  document.getElementById('copy-id-btn').textContent = state.peerId ? `Crew: ${count} (${state.peerId})` : `Crew: ${count}`;
-}
-
 function broadcastNet(payload) {
-  for (const conn of connections.values()) {
-    if (conn.open) conn.send(payload);
+  if (state.soloMode) return;
+  for (const c of connections) {
+    if (c.open) c.send(payload);
   }
 }
 
-// --- BIND LOBBY & CREATOR CONTROLS ---
+// --- BIND ALL LOBBY UI EVENTS IMMEDIATELY ---
 ['hat-color', 'shirt-color', 'skin-color', 'char-stache'].forEach(id => {
   document.getElementById(id).addEventListener('input', () => {
     state.playerConfig.hat = document.getElementById('hat-color').value;
@@ -142,49 +148,55 @@ document.getElementById('copy-lobby-btn').addEventListener('click', () => {
   if (!state.peerId) return;
   navigator.clipboard?.writeText(state.peerId);
   document.getElementById('copy-lobby-btn').textContent = 'Copied!';
-  setTimeout(() => document.getElementById('copy-lobby-btn').textContent = 'Copy', 1500);
-});
-
-document.getElementById('join-btn').addEventListener('click', () => {
-  const targetId = document.getElementById('join-code-input').value.trim();
-  if (!targetId || !peer) return;
-  document.getElementById('mp-lobby-status').textContent = `Connecting to ${targetId}...`;
-  const conn = peer.connect(targetId, { reliable: true });
-  bindPeerConnection(conn);
+  setTimeout(() => { document.getElementById('copy-lobby-btn').textContent = 'Copy'; }, 1500);
 });
 
 document.getElementById('copy-id-btn').addEventListener('click', () => {
-  if (!state.peerId) return;
+  if (!state.peerId || state.soloMode) return;
   navigator.clipboard?.writeText(state.peerId);
-  document.getElementById('copy-id-btn').textContent = 'Copied Room ID!';
-  setTimeout(updateCrewCount, 1500);
+  document.getElementById('copy-id-btn').textContent = 'Copied ID!';
+  setTimeout(() => { document.getElementById('copy-id-btn').textContent = `Room: ${state.peerId}`; }, 1500);
 });
 
-document.getElementById('start-btn').addEventListener('click', () => {
-  state.playerConfig.name = document.getElementById('char-name').value.trim() || 'Tyler';
+document.getElementById('join-btn').addEventListener('click', () => {
+  const code = document.getElementById('join-code-input').value.trim();
+  if (!code || !peer) return;
+  document.getElementById('mp-lobby-status').textContent = `Connecting to ${code}...`;
+  const conn = peer.connect(code);
+  setupPeerConnection(conn);
+});
+
+function enterTown(isSolo) {
+  state.soloMode = isSolo;
+  state.playerConfig.name = document.getElementById('char-name').value.trim() || 'Gage';
   document.getElementById('hud-player-name').textContent = state.playerConfig.name;
   document.getElementById('creator-screen').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   state.started = true;
-  updateCrewCount();
+
+  if (isSolo) {
+    document.getElementById('copy-id-btn').textContent = 'Mode: Single Player';
+  } else if (state.peerId) {
+    document.getElementById('copy-id-btn').textContent = `Room: ${state.peerId}`;
+  }
 
   if (THREE && scene && previewAvatar) {
     scene.remove(previewAvatar);
     updateViewModel();
   }
-  broadcastNet({ type: 'hello', id: state.peerId, cfg: state.playerConfig });
   if (renderer?.domElement?.requestPointerLock) {
     try { renderer.domElement.requestPointerLock(); } catch (e) {}
   }
-});
+}
 
-// --- ASYNC THREE.JS LOADER & PBR TEXTURE GENERATOR ---
+document.getElementById('start-btn').addEventListener('click', () => enterTown(false));
+document.getElementById('solo-btn').addEventListener('click', () => enterTown(true));
+
+// --- ASYNC THREE.JS LOADER ---
 async function initEngine() {
-  const urls = [
-    ['https://', 'cdn.jsdelivr.net/', 'npm/', 'three@0.170.0/', 'build/', 'three.module.js'].join(''),
-    ['https://', 'unpkg.com/', 'three@0.170.0/', 'build/', 'three.module.js'].join('')
-  ];
-  for (const url of urls) {
+  const cdnA = ['https://', 'cdn.jsdelivr.net/', 'npm/', 'three@0.170.0/', 'build/', 'three.module.js'].join('');
+  const cdnB = ['https://', 'unpkg.com/', 'three@0.170.0/', 'build/', 'three.module.js'].join('');
+  for (const url of [cdnA, cdnB]) {
     try {
       THREE = await import(url);
       break;
@@ -200,45 +212,35 @@ function createTex(type) {
   const ctx = c.getContext('2d');
 
   if (type === 'asphalt') {
-    ctx.fillStyle = '#20242b';
+    ctx.fillStyle = '#23272e';
     ctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 20000; i++) {
-      const v = 24 + Math.random() * 26;
+    for (let i = 0; i < 16000; i++) {
+      const v = 28 + Math.random() * 24;
       ctx.fillStyle = `rgb(${v},${v},${v + 3})`;
-      ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
-    }
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(246, 0, 8, 512);
-    ctx.fillRect(258, 0, 8, 512);
-  } else if (type === 'sidewalk') {
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(0, 0, 512, 512);
-    ctx.strokeStyle = '#64748b';
-    ctx.lineWidth = 4;
-    for (let y = 0; y < 512; y += 128) ctx.strokeRect(0, y, 512, 128);
-  } else if (type === 'grass') {
-    ctx.fillStyle = '#2d5228';
-    ctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 18000; i++) {
-      ctx.fillStyle = Math.random() > 0.5 ? '#396633' : '#22401e';
       ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
     }
-  } else if (type === 'siding') {
-    ctx.fillStyle = '#e2e8f0';
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(248, 0, 14, 180);
+    ctx.fillRect(248, 280, 14, 180);
+  } else if (type === 'grass') {
+    ctx.fillStyle = '#2f522d';
     ctx.fillRect(0, 0, 512, 512);
-    for (let y = 0; y < 512; y += 32) {
-      ctx.fillStyle = 'rgba(15,23,42,0.14)';
-      ctx.fillRect(0, y, 512, 4);
+    for (let i = 0; i < 14000; i++) {
+      ctx.fillStyle = Math.random() > 0.5 ? '#3a6337' : '#254223';
+      ctx.fillRect(Math.random() * 512, Math.random() * 512, 4, 4);
     }
-  } else if (type === 'wood') {
-    ctx.fillStyle = '#785032';
+  } else if (type === 'wall') {
+    ctx.fillStyle = '#e5e0d5';
     ctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 110; i++) {
-      ctx.fillStyle = i % 2 ? 'rgba(30,15,5,0.22)' : 'rgba(165,115,75,0.14)';
+  } else if (type === 'wood') {
+    ctx.fillStyle = '#785338';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 90; i++) {
+      ctx.fillStyle = i % 2 ? 'rgba(30,15,5,0.2)' : 'rgba(160,115,80,0.14)';
       ctx.fillRect(0, Math.random() * 512, 512, 3 + Math.random() * 5);
     }
   } else if (type === 'brick') {
-    ctx.fillStyle = '#8c3219';
+    ctx.fillStyle = '#8a3319';
     ctx.fillRect(0, 0, 512, 512);
     ctx.fillStyle = '#cbd5e1';
     for (let y = 0; y < 512; y += 32) {
@@ -249,47 +251,24 @@ function createTex(type) {
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
-function makeNameSprite(text) {
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 64;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-  ctx.fillRect(16, 12, 224, 40);
-  ctx.strokeStyle = '#38bdf8';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(16, 12, 224, 40);
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = 'bold 22px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(text, 128, 39);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c) }));
-  sprite.scale.set(1.4, 0.35, 1);
-  sprite.position.y = 2.35;
-  return sprite;
-}
-
-function buildCharacterWithFace(group, cfg, isClient = false, labelName = '') {
+function buildCharacterWithFace(group, cfg, isClient = false) {
   group.clear();
-  const skinM = new THREE.MeshStandardMaterial({ color: cfg.skin, roughness: 0.65 });
-  const shirtM = new THREE.MeshStandardMaterial({ color: cfg.shirt, roughness: 0.7 });
-  const pantsM = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+  const skinM = new THREE.MeshStandardMaterial({ color: cfg.skin });
+  const shirtM = new THREE.MeshStandardMaterial({ color: cfg.shirt });
+  const pantsM = new THREE.MeshStandardMaterial({ color: 0x1e293b });
 
   const legs = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.82, 0.24), pantsM);
   legs.position.y = 0.41;
-  legs.castShadow = true;
   group.add(legs);
 
   const torso = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.74, 0.28), shirtM);
   torso.position.y = 1.19;
-  torso.castShadow = true;
   group.add(torso);
 
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.38, 0.36), skinM);
   head.position.y = 1.78;
-  head.castShadow = true;
   group.add(head);
 
   const whiteM = new THREE.MeshStandardMaterial({ color: 0xffffff });
@@ -300,9 +279,11 @@ function buildCharacterWithFace(group, cfg, isClient = false, labelName = '') {
     const eye = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.02), whiteM);
     eye.position.set(ex, 1.82, 0.185);
     group.add(eye);
+
     const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.025), pupilM);
     pupil.position.set(ex, 1.82, 0.19);
     group.add(pupil);
+
     const brow = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.02, 0.025), hairM);
     brow.position.set(ex, 1.86, 0.19);
     group.add(brow);
@@ -317,7 +298,7 @@ function buildCharacterWithFace(group, cfg, isClient = false, labelName = '') {
   group.add(mouth);
 
   if (!isClient) {
-    const hatM = new THREE.MeshStandardMaterial({ color: cfg.hat, roughness: 0.25, metalness: 0.15 });
+    const hatM = new THREE.MeshStandardMaterial({ color: cfg.hat, roughness: 0.25 });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), hatM);
     dome.position.y = 1.95;
     group.add(dome);
@@ -340,7 +321,6 @@ function buildCharacterWithFace(group, cfg, isClient = false, labelName = '') {
     hair.position.y = 1.98;
     group.add(hair);
   }
-  if (labelName) group.add(makeNameSprite(labelName));
 }
 
 function updateViewModel() {
@@ -371,74 +351,6 @@ function updateViewModel() {
     shaft.position.set(0, 0.01, -0.30);
     viewModel.add(shaft);
   }
-}
-
-function buildDetailedVan() {
-  van = new THREE.Group();
-  van.position.set(11.5, 0, 2);
-  scene.add(van);
-
-  const whiteM = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.22, metalness: 0.15 });
-  const redM = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3 });
-  const glassM = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.08, metalness: 0.9 });
-  const tireM = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
-  const rimM = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.2 });
-
-  const cargo = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.95, 3.6), whiteM);
-  cargo.position.set(0, 1.38, 0.6);
-  cargo.castShadow = true;
-  van.add(cargo);
-
-  const cab = new THREE.Mesh(new THREE.BoxGeometry(2.26, 1.65, 1.3), whiteM);
-  cab.position.set(0, 1.23, -1.8);
-  cab.castShadow = true;
-  van.add(cab);
-
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.34, 0.32, 4.92), redM);
-  stripe.position.set(0, 1.15, -0.02);
-  van.add(stripe);
-
-  const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.72, 0.08), glassM);
-  windshield.position.set(0, 1.65, -2.44);
-  windshield.rotation.x = -0.22;
-  van.add(windshield);
-
-  const ladder = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.08, 3.2), rimM);
-  ladder.position.set(-0.55, 2.4, 0.6);
-  van.add(ladder);
-
-  const rearDoors = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.55, 0.08), rimM);
-  rearDoors.position.set(0, 1.35, 2.41);
-  van.add(rearDoors);
-
-  [-0.8, 0.8].forEach(hx => {
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.08), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.2 }));
-    hl.position.set(hx, 0.85, -2.45);
-    van.add(hl);
-  });
-
-  brakeLightMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0xef4444, emissiveIntensity: 0.2 });
-  [-0.85, 0.85].forEach(bx => {
-    const bl = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.32, 0.08), brakeLightMat);
-    bl.position.set(bx, 1.0, 2.42);
-    van.add(bl);
-  });
-
-  vanWheels = [];
-  const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.3, 18);
-  const rimGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.32, 12);
-  [[-1.12, -1.55], [1.12, -1.55], [-1.12, 1.55], [1.12, 1.55]].forEach(([wx, wz]) => {
-    const wGrp = new THREE.Group();
-    wGrp.position.set(wx, 0.42, wz);
-    const tire = new THREE.Mesh(wheelGeo, tireM);
-    tire.rotation.z = Math.PI / 2;
-    wGrp.add(tire);
-    const rim = new THREE.Mesh(rimGeo, rimM);
-    rim.rotation.z = Math.PI / 2;
-    wGrp.add(rim);
-    van.add(wGrp);
-    vanWheels.push(wGrp);
-  });
 }
 
 const houseConfigs = [
@@ -560,7 +472,6 @@ function setupWorld() {
     if (state.started && !state.paused) renderer.domElement.requestPointerLock();
   });
 
-  // Realistic Hemisphere + Sunlight Shadows
   const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x365314, 0.75);
   scene.add(hemi);
 
@@ -583,7 +494,6 @@ function setupWorld() {
   const sidingMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 });
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
 
-  // Town Terrain & Main Boulevard + Cross Street
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95 }));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -601,7 +511,6 @@ function setupWorld() {
   crossRoad.receiveShadow = true;
   scene.add(crossRoad);
 
-  // Sidewalks
   const walkMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.9 });
   [4.5, 17.5].forEach(sx => {
     const sw = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.08, 200), walkMat);
@@ -648,7 +557,7 @@ function setupWorld() {
   pcScreen.position.set(-2.3, 1.06, -3.27);
   scene.add(pcScreen);
 
-  // Red Tool Shack Hardware Storefront (X: 25, Z: -18)
+  // Red Tool Shack Storefront (X: 25, Z: -18)
   addSolidWall(scene, 9, 4.4, 9, 25, 2.2, -18, new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.6 }));
   const shackRoof = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.4, 9.6), roofMat);
   shackRoof.position.set(25, 4.5, -18);
@@ -663,7 +572,6 @@ function setupWorld() {
 }
 
 function buildHousesAndTownProps(woodMat, brickMat, sidingMat, roofMat) {
-  // Streetlamps, Trees & Town Decor
   const poleM = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.25 });
   const lampGlowM = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.2 });
   const trunkM = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
@@ -690,16 +598,14 @@ function buildHousesAndTownProps(woodMat, brickMat, sidingMat, roofMat) {
     scene.add(foliage);
   });
 
-  // Build All 4 Customer Houses
   houseConfigs.forEach((cfg, idx) => {
     const group = new THREE.Group();
     group.position.set(cfg.x, 0, cfg.z);
-    if (cfg.x > 11) group.rotation.y = Math.PI; // Face the road on the east side
+    if (cfg.x > 11) group.rotation.y = Math.PI;
     scene.add(group);
 
     const extMat = idx % 2 === 0 ? brickMat : sidingMat;
 
-    // Hardwood Floor & Porch
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), woodMat);
     fl.rotation.x = -Math.PI / 2;
     fl.position.y = 0.03;
@@ -711,20 +617,18 @@ function buildHousesAndTownProps(woodMat, brickMat, sidingMat, roofMat) {
     porch.receiveShadow = true;
     group.add(porch);
 
-    // Gable / Pitched Roof
     const roof = new THREE.Mesh(new THREE.ConeGeometry(9.0, 3.0, 4), roofMat);
     roof.position.set(0, 5.1, 0);
     roof.rotation.y = Math.PI / 4;
     roof.castShadow = true;
     group.add(roof);
 
-    // Exterior Walls with Front Doorway on +X
     addSolidWall(group, 12, 3.6, 0.3, 0, 1.8, -6, extMat);
     addSolidWall(group, 12, 3.6, 0.3, 0, 1.8, 6, extMat);
     addSolidWall(group, 0.3, 3.6, 12, -6, 1.8, 0, extMat);
     addSolidWall(group, 0.3, 3.6, 4.4, 6, 1.8, -3.8, extMat);
     addSolidWall(group, 0.3, 3.6, 4.4, 6, 1.8, 3.8, extMat);
-    addSolidWall(group, 0.3, 1.1, 3.2, 6, 3.05, 0, extMat); // Header above front door
+    addSolidWall(group, 0.3, 1.1, 3.2, 6, 3.05, 0, extMat);
 
     // Interactive Hinged Front Door
     const doorPivot = new THREE.Group();
@@ -739,7 +643,7 @@ function buildHousesAndTownProps(woodMat, brickMat, sidingMat, roofMat) {
     doorPivot.add(knob);
     group.add(doorPivot);
 
-    // Windows on Side Walls
+    // Windows
     const winMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.1, metalness: 0.8 });
     [-2.5, 2.5].forEach(wx => {
       const win = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 0.36), winMat);
@@ -747,7 +651,7 @@ function buildHousesAndTownProps(woodMat, brickMat, sidingMat, roofMat) {
       group.add(win);
     });
 
-    // Rich Interior Furniture (Rug, Sofa, Coffee Table, Bookshelf, Lamp)
+    // Interior Furniture
     const rug = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3.4), new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.95 }));
     rug.rotation.x = -Math.PI / 2;
     rug.position.set(-1.5, 0.04, 0.5);
@@ -772,7 +676,7 @@ function buildHousesAndTownProps(woodMat, brickMat, sidingMat, roofMat) {
     shelf.position.set(-5.3, 1.05, -3.6);
     group.add(shelf);
 
-    // Breaker Box & 3D Realistic Duplex Outlet + Wall Switch
+    // Breaker Box & 3D Duplex Outlet + Wall Switch
     const breakerMesh = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.9, 0.16), new THREE.MeshStandardMaterial({ color: 0xef4444, metalness: 0.5 }));
     breakerMesh.position.set(-2.6, 1.5, -5.78);
     group.add(breakerMesh);
@@ -882,7 +786,6 @@ function getNearbyTarget() {
     return { type: 'shop', label: 'Press [E] to Enter Red Tool Shack' };
   }
 
-  // Check House Doors
   for (const h of houses) {
     const dp = new THREE.Vector3();
     h.doorPivot.getWorldPosition(dp);
@@ -891,7 +794,6 @@ function getNearbyTarget() {
     }
   }
 
-  // Check Active House Breaker & Wall Boxes
   if (state.activeJob) {
     const h = houses[state.activeJob.id];
     const bWorld = new THREE.Vector3();
@@ -1113,7 +1015,6 @@ function animate(now = performance.now()) {
 
   if (!state.started && previewAvatar) previewAvatar.rotation.y += dt * 0.8;
 
-  // Smooth Hinged Door Swing
   for (const h of houses) {
     const targetRot = h.doorOpen ? -Math.PI * 0.55 : 0;
     h.doorPivot.rotation.y += (targetRot - h.doorPivot.rotation.y) * 8 * dt;
@@ -1173,7 +1074,7 @@ function animate(now = performance.now()) {
     if (clientNPC?.visible && state.activeJob) clientNPC.lookAt(camera.position.x, 0, camera.position.z);
 
     netTimer += dt;
-    if (netTimer > 0.05 && connections.length > 0) {
+    if (netTimer > 0.05 && connections.length > 0 && !state.soloMode) {
       netTimer = 0;
       broadcastNet({
         type: 'move',
@@ -1201,5 +1102,8 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+initPeerLobby();
 initEngine();
+
+
 
